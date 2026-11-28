@@ -4,7 +4,7 @@ import { auth } from '../firebase';
 import { useData } from '../context/DataContext';
 import { placeName, PartTotals, Period, PERIODS, useVisitorStats, VisitorStats } from '../lib/visits';
 import { localeOf } from '../i18n/lang';
-import { WorldMap } from './WorldMap';
+import { VisitorGlobe, VisitTrend } from './VisitorCharts';
 import { Flag } from './Flag';
 
 /**
@@ -42,35 +42,6 @@ const rowsFor = (s: VisitorStats, audience: Audience): Row[] =>
     if (audience === 'visitors') return { code: c.code, people: c.people - memberPeople, visits: c.visits - memberVisits };
     return { code: c.code, people: c.people, visits: c.visits };
   }).filter((r) => r.visits > 0 || r.people > 0);
-
-/** Visitors per day. */
-const Trend: React.FC<{ days: { day: string; people: number; visits: number }[] }> = ({ days }) => {
-  if (days.length < 2) return null;
-  const max = Math.max(1, ...days.map((d) => d.visits));
-  return (
-    <figure className="m-0">
-      <figcaption className="flex items-baseline justify-between gap-3">
-        <span className="text-[1rem] font-semibold">Visits per day</span>
-        <span className="flex items-center gap-3 text-[0.75rem] text-muted">
-          <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-navy" aria-hidden="true" />Visits</span>
-          <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-ember" aria-hidden="true" />Visitors</span>
-        </span>
-      </figcaption>
-      <div className="mt-3 flex h-28 items-end gap-[2px]" dir="ltr" role="img" aria-label={`Visits per day over ${days.length} days, up to ${max} a day`}>
-        {days.map((d) => (
-          <span key={d.day} title={`${dateText(d.day, { day: 'numeric', month: 'short' })}: ${d.visits} / ${d.people}`} className="relative flex h-full min-w-0 flex-1 items-end">
-            <span className="block w-full rounded-t-sm bg-navy/80" style={{ height: `${Math.max(3, (d.visits / max) * 100)}%` }} />
-            <span className="absolute inset-x-[25%] bottom-0 block rounded-t-sm bg-ember" style={{ height: `${Math.max(2, (d.people / max) * 100)}%` }} />
-          </span>
-        ))}
-      </div>
-      <div className="mt-1 flex justify-between text-[0.75rem] text-muted" dir="ltr">
-        <span>{dateText(days[0].day, { day: 'numeric', month: 'short' })}</span>
-        <span>{dateText(days[days.length - 1].day, { day: 'numeric', month: 'short' })}</span>
-      </div>
-    </figure>
-  );
-};
 
 const RegionCard: React.FC<{ code: string; title: string; a: [string, PartTotals | undefined]; b: [string, PartTotals | undefined]; note: string }> = ({ code, title, a, b, note }) => (
   <div className="rounded-xl border border-line border-t-4 border-t-crimson bg-surface p-4">
@@ -264,8 +235,8 @@ export const VisitorAnalytics: React.FC<{ mode?: Mode }> = ({ mode = 'public' })
 
             <div className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
               <div className="min-w-0 space-y-5">
-                <WorldMap data={rows} selected={selected} onSelect={setSelected} />
-                <Trend days={stats.days} />
+                <VisitorGlobe data={rows} selected={selected} onSelect={setSelected} />
+                <VisitTrend days={stats.days} />
               </div>
               <div className="min-w-0">
                 <h3 className="font-sans text-[1rem] font-semibold">By country</h3>

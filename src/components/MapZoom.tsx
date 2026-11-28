@@ -4,10 +4,12 @@ import { Minus, Plus, RotateCcw } from 'lucide-react';
 /** Zoom in, zoom out and back to the whole map, shown in a corner of a map. */
 export const ZoomControls: React.FC<{
   onIn: () => void; onOut: () => void; onReset: () => void; canIn: boolean; canOut: boolean; zoomed: boolean;
-}> = ({ onIn, onOut, onReset, canIn, canOut, zoomed }) => {
+  /** Sit in a row in the page flow rather than over the corner of a map. */
+  inline?: boolean;
+}> = ({ onIn, onOut, onReset, canIn, canOut, zoomed, inline }) => {
   const btn = 'flex h-10 w-10 items-center justify-center text-white transition-colors hover:bg-white/15 disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F2C14E]';
   return (
-    <div className="absolute end-3 top-3 z-10 flex flex-col overflow-hidden rounded-xl border border-[#F2C14E]/50 bg-black/60 shadow-lg backdrop-blur-sm" role="group" aria-label="Map zoom">
+    <div className={`${inline ? 'flex-row [&>span]:h-auto [&>span]:w-px' : 'absolute end-3 top-3 z-10 flex-col'} flex overflow-hidden rounded-xl border border-[#F2C14E]/50 bg-black/60 shadow-lg backdrop-blur-sm`} role="group" aria-label="Map zoom">
       <button type="button" className={btn} onClick={onIn} disabled={!canIn} aria-label="Zoom in" title="Zoom in"><Plus className="h-5 w-5" aria-hidden="true" /></button>
       <span className="h-px bg-[#F2C14E]/35" aria-hidden="true" />
       <button type="button" className={btn} onClick={onOut} disabled={!canOut} aria-label="Zoom out" title="Zoom out"><Minus className="h-5 w-5" aria-hidden="true" /></button>

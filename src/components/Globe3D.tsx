@@ -34,7 +34,12 @@ export const Globe3D: React.FC<{
   onPick: (id: string) => void;
   /** 1 shows the whole globe; larger numbers bring it closer. */
   zoom?: number;
-}> = ({ places, home, focusId, onHover, onPick, zoom = 1 }) => {
+  /** What the numbers count, for screen readers and tooltips. */
+  unit?: string;
+  /** Name only the busiest places (and the chosen one), so the globe stays readable. */
+  labelTop?: number;
+  ariaLabel?: string;
+}> = ({ places, home, focusId, onHover, onPick, zoom = 1, unit = 'members', labelTop = Infinity, ariaLabel }) => {
   const countries = useMemo(() => {
     const topo = world as unknown as Topology<{ countries: GeometryCollection }>;
     return (feature(topo, topo.objects.countries) as unknown as { features: { id: string; properties: { name: string } }[] }).features;
@@ -77,6 +82,7 @@ export const Globe3D: React.FC<{
   };
   const byIso = new Map(places.filter((p) => p.iso).map((p) => [p.iso!, p]));
   const max = Math.max(1, ...places.map((p) => p.members));
+  const named = new Set([...places].sort((a, b) => b.members - a.members).slice(0, labelTop).map((p) => p.id));
 
   const onDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
@@ -92,7 +98,7 @@ export const Globe3D: React.FC<{
   const onUp = () => { drag.current = null; setHeld(false); };
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Globe showing our members abroad, joined to Kurdistan. Drag to turn it."
+    <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={ariaLabel || 'Globe showing our members abroad, joined to Kurdistan. Drag to turn it.'}
       className="mx-auto block h-auto w-full max-w-[640px] touch-none select-none" style={{ cursor: held ? 'grabbing' : 'grab', ...(zoom > 1 ? { maskImage: 'radial-gradient(ellipse at center, #000 62%, transparent 100%)', WebkitMaskImage: 'radial-gradient(ellipse at center, #000 62%, transparent 100%)' } : {}) }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp}>
       <defs>
@@ -143,7 +149,7 @@ export const Globe3D: React.FC<{
               stroke={on ? '#ffffff' : '#5d5a40'} strokeOpacity={on ? 1 : 0.35} strokeWidth={on ? 1.4 : 0.4}
               onMouseEnter={() => p && onHover(p.id)} onMouseLeave={() => onHover(null)} onClick={() => p && onPick(p.id)}
               className={p ? 'cursor-pointer' : ''}>
-              <title>{p ? `${p.name}: ${p.members} members` : c.properties.name}</title>
+              <title>{p ? `${p.name}: ${p.members} ${unit}` : c.properties.name}</title>
             </path>
           );
         })}
@@ -164,20 +170,29 @@ export const Globe3D: React.FC<{
         const [x, y] = projection([p.lng, p.lat]) || [0, 0];
         const r = 11 + 7 * Math.sqrt(p.members / max);
         const on = focusId === p.id;
-        const left = x < W / 2;
         return (
-          <g key={p.id} role="button" tabIndex={0} aria-label={`${p.name}: ${p.members} members`} className="cursor-pointer focus:outline-none"
+          <g key={p.id} role="button" tabIndex={0} aria-label={`${p.name}: ${p.members} ${unit}`} className="cursor-pointer focus:outline-none"
             onMouseEnter={() => onHover(p.id)} onMouseLeave={() => onHover(null)} onFocus={() => onHover(p.id)} onBlur={() => onHover(null)}
             onClick={(e) => { e.stopPropagation(); onPick(p.id); }} onPointerDown={(e) => e.stopPropagation()}>
             <ellipse cx={x} cy={y + r * 0.9} rx={r * 0.9} ry={r * 0.3} fill="#000" opacity={0.3} />
             {on && <circle cx={x} cy={y} r={r * 1.6} fill={p.colour} fillOpacity={0.3} />}
             <circle cx={x} cy={y} r={r} fill={p.colour} stroke="#fff" strokeWidth={2} filter="url(#g-shadow)" />
             <circle cx={x} cy={y} r={r} fill="url(#g-pin)" />
-            <text x={x} y={y + 4.5} textAnchor="middle" className="pointer-events-none fill-white font-sans font-bold" style={{ fontSize: 13 }}>{p.members}</text>
-            <text x={left ? x - r - 6 : x + r + 6} y={y + 5} textAnchor={left ? 'end' : 'start'} className="pointer-events-none fill-white font-sans font-semibold"
-              style={{ fontSize: 15, paintOrder: 'stroke', stroke: 'rgba(5,20,35,0.85)', strokeWidth: 4, strokeLinejoin: 'round' }}>{p.name}</text>
+            <text x={x} y={y + 4.5} textAnchor="middle" className="pointer-events-none fill-white font-sans font-bold" style={{ fontSize: p.members > 999 ? 10 : p.members > 99 ? 11 : 13 }}>{p.members}</text>
           </g>
         );
+      })}
+
+      {/* Names on top of every marker, so none is hidden */}
+      {places.filter((p) => visible(p.lng, p.lat)).map((p) => {
+        const [x, y] = projection([p.lng, p.lat]) || [0, 0];
+        const r = 11 + 7 * Math.sqrt(p.members / max);
+        const on = focusId === p.id;
+        const left = x < W / 2;
+        return <g key={`name-${p.id}`} pointerEvents="none">
+            {(named.has(p.id) || on) && <text x={left ? x - r - 6 : x + r + 6} y={y + 5} textAnchor={left ? 'end' : 'start'} className="pointer-events-none fill-white font-sans font-semibold"
+              style={{ fontSize: 15, paintOrder: 'stroke', stroke: 'rgba(5,20,35,0.85)', strokeWidth: 4, strokeLinejoin: 'round' }}>{p.name}</text>}
+        </g>;
       })}
 
       {visible(home.lng, home.lat) && (() => {
@@ -187,7 +202,7 @@ export const Globe3D: React.FC<{
             <circle cx={x} cy={y} r={20} fill="#F2C14E" fillOpacity={0.25} className="map-pulse" />
             <circle cx={x} cy={y} r={12} fill="#7A2414" stroke="#F2C14E" strokeWidth={2.5} filter="url(#g-shadow)" />
             <circle cx={x} cy={y} r={12} fill="url(#g-pin)" />
-            <text x={x} y={y + 4} textAnchor="middle" className="pointer-events-none fill-white font-sans font-bold" style={{ fontSize: 11 }}>{home.members}</text>
+            <text x={x} y={y + 4} textAnchor="middle" className="pointer-events-none fill-white font-sans font-bold" style={{ fontSize: home.members > 99 ? 9 : 11 }}>{home.members}</text>
             <text x={x} y={y + 32} textAnchor="middle" className="pointer-events-none fill-[#F2C14E] font-sans font-bold"
               style={{ fontSize: 16, paintOrder: 'stroke', stroke: 'rgba(5,20,35,0.85)', strokeWidth: 4, strokeLinejoin: 'round' }}>{home.name}</text>
           </g>

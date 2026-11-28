@@ -464,3 +464,18 @@ html:not([lang^="en"]) .ku-sub { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .campaign-rays, .campaign-glow, .campaign-float, .campaign-dot, .campaign-fab, .campaign-pop { animation: none; }
 }
+
+/* Visits per day: columns rise, the visitors' line draws itself, points pulse */
+.vt-rise { transform-box: fill-box; transform-origin: 50% 100%; animation: vt-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes vt-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.vt-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: vt-draw 1.6s ease-out 0.5s forwards; }
+@keyframes vt-draw { to { stroke-dashoffset: 0; } }
+.vt-fade { animation: vt-fade 1.4s ease-out 0.9s both; }
+@keyframes vt-fade { from { opacity: 0; } to { opacity: 1; } }
+.vt-dot { transform-box: fill-box; transform-origin: center; animation: vt-dot 0.5s ease-out both, vt-beat 2.8s ease-in-out 2s infinite; }
+@keyframes vt-dot { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes vt-beat { 50% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .vt-rise, .vt-fade, .vt-dot { animation: none; }
+  .vt-draw { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+}
