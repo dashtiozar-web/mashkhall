@@ -6,6 +6,7 @@ import { Footer } from './components/Footer';
 import { AuthModal } from './components/AuthModal';
 import { NotificationPopup } from './components/Notifications';
 import { BreakingNewsBanner } from './components/BreakingNewsBanner';
+import { CampaignPopup } from './components/CampaignPoster';
 import { recordVisit } from './lib/visits';
 import { AppSplash } from './components/AppSplash';
 import { ContributePage } from './pages/ContributePage';
@@ -259,6 +260,7 @@ const AppContent: React.FC = () => {
       />
 
       <NotificationPopup />
+      <CampaignPopup />
 
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {currentTab === 'home' && (

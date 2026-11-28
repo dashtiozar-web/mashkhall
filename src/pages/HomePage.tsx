@@ -14,6 +14,7 @@ import { ReferendumCall, REFERENDUM_PUBLIC, REFERENDUM_URL } from '../components
 import { Facebook, Vote } from 'lucide-react';
 import { MZ_DEFINITION } from './AboutPage';
 import { KurdistanCover } from '../components/KurdistanCover';
+import { CampaignSection } from '../components/CampaignPoster';
 import { FacebookFeed, facebookLink } from '../components/FacebookFeed';
 import { MediaImage } from '../components/MediaImage';
 import { TorchEmblem } from '../components/TorchEmblem';
@@ -102,7 +103,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         <div className="rule-fire relative z-10" aria-hidden="true" />
       </section>
 
-      {/* Civil Referendum 2026: the first thing under the cover */}
+      {/* The People's Seal campaign poster, the first thing under the cover */}
+      <CampaignSection />
+
+      {/* Civil Referendum 2026 (hidden until announced) */}
       <ReferendumCall />
 
       {/* Mission */}

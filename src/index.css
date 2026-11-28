@@ -443,3 +443,24 @@ html:not([lang^="en"]) .ku-sub { display: none; }
   .km-drift, .km-sunset, .km-sheen, .km-ring, .km-dust { animation: none; }
   .km-flag { display: none; }
 }
+
+/* The People's Seal campaign: a red stage with moving light, a glowing poster */
+.campaign-bg { background: radial-gradient(ellipse at 75% 40%, #C8161D 0%, #7A0B0E 45%, #2A0405 100%); }
+.campaign-rays { background: conic-gradient(from 0deg at 75% 45%, transparent 0deg, rgba(255,255,255,0.07) 12deg, transparent 24deg, transparent 60deg, rgba(255,255,255,0.06) 72deg, transparent 84deg, transparent 150deg, rgba(255,255,255,0.07) 162deg, transparent 174deg, transparent 240deg, rgba(255,255,255,0.06) 252deg, transparent 264deg); animation: campaign-spin 40s linear infinite; transform-origin: 75% 45%; }
+@keyframes campaign-spin { to { transform: rotate(360deg); } }
+.campaign-glow { animation: campaign-glow 2.6s ease-in-out infinite; }
+@keyframes campaign-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 70, 60, 0.0), 0 25px 60px -20px rgba(0,0,0,0.7); }
+  50% { box-shadow: 0 0 45px 8px rgba(255, 70, 60, 0.75), 0 25px 60px -20px rgba(0,0,0,0.7); }
+}
+.campaign-float { animation: campaign-float 6s ease-in-out infinite; }
+@keyframes campaign-float { 0%, 100% { transform: translateY(0) rotate(-0.6deg); } 50% { transform: translateY(-10px) rotate(0.6deg); } }
+.campaign-dot { animation: campaign-blink 1.2s ease-in-out infinite; }
+@keyframes campaign-blink { 50% { opacity: 0.25; } }
+.campaign-fab { animation: campaign-fab 2.2s ease-in-out infinite; }
+@keyframes campaign-fab { 0%, 100% { box-shadow: 0 0 0 0 rgba(227, 38, 42, 0.7); } 50% { box-shadow: 0 0 0 12px rgba(227, 38, 42, 0); } }
+.campaign-pop { animation: campaign-pop 0.35s ease-out; }
+@keyframes campaign-pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .campaign-rays, .campaign-glow, .campaign-float, .campaign-dot, .campaign-fab, .campaign-pop { animation: none; }
+}
