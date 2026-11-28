@@ -1,10 +1,8 @@
 import React, { Suspense, lazy, useMemo } from 'react';
 import { HandHeart, Landmark, Scale, BookOpen, Users } from 'lucide-react';
 import { useData } from '../context/DataContext';
-import { PlayBadge } from '../components/PlayBadge';
-import { videoEmbed, videoThumbnail } from '../lib/video';
-import { Button, Container, EmptyState, Logo, SectionHeading, TextLink, categoryLabel, formatDate } from '../components/ui';
-import { Article } from '../types';
+import { videoEmbed } from '../lib/video';
+import { Button, Container, EmptyState, SectionHeading, TextLink } from '../components/ui';
 import { CouncilRanking } from '../components/UKCouncilMap';
 
 const MembersMaps = lazy(() => import('../components/MembersMaps'));
@@ -16,7 +14,8 @@ import { MZ_DEFINITION } from './AboutPage';
 import { KurdistanCover } from '../components/KurdistanCover';
 import { CampaignSection } from '../components/CampaignPoster';
 import { FacebookFeed, facebookLink } from '../components/FacebookFeed';
-import { MediaImage } from '../components/MediaImage';
+import { ArticleShowcase } from '../components/Showcase';
+import { VideoShowcase } from '../components/VideoShowcase';
 import { TorchEmblem } from '../components/TorchEmblem';
 
 interface HomePageProps {
@@ -39,19 +38,6 @@ const Emblem: React.FC = () => (
   </figure>
 );
 
-const ArticleMeta: React.FC<{ article: Article }> = ({ article }) => (
-  <p className="text-[0.875rem] text-muted">
-    <span className="font-semibold text-navy">{article.isOfficialNews ? 'Statement' : categoryLabel(article.category)}</span>
-    {formatDate(article.publishedAt || article.createdAt) && (
-      <>
-        {', '}
-        <time dateTime={article.publishedAt || article.createdAt}>{formatDate(article.publishedAt || article.createdAt)}</time>
-      </>
-    )}
-    <span className="tabular-nums">{'  ·  '}{(article.viewsCount || 0).toLocaleString('en-GB')} {article.viewsCount === 1 ? 'view' : 'views'}</span>
-  </p>
-);
-
 const AREA_ICONS = [Scale, Landmark, Users, BookOpen];
 
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
@@ -65,8 +51,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
     [articles],
   );
   /** The ten newest written pieces, and separately the ten newest videos, on the home page. */
-  const latest = published.filter((a) => a.contentType !== 'video_speech').slice(0, 10);
-  const latestVideos = published.filter((a) => a.contentType === 'video_speech' && videoEmbed(a.videoUrl)).slice(0, 10);
+  // Every article (newest first) for the banner, and every playable video for the video section.
+  const latest = published.filter((a) => a.contentType !== 'video_speech');
+  const latestVideos = published.filter((a) => a.contentType === 'video_speech' && videoEmbed(a.videoUrl));
   const areas = siteSettings.areasOfWork || [];
 
   return (
@@ -212,31 +199,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           />
 
           {latest.length > 0 ? (
-            /* The newest ten, side by side, so earlier articles stay easy to find. */
-            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {latest.map((a) => (
-                <li key={a.id} className="min-w-0">
-                  <a href={`/news/${encodeURIComponent(a.slug || a.id)}`}
-                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface no-underline transition-shadow hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
-                    {a.coverImageUrl ? (
-                      <MediaImage src={a.coverImageUrl} alt={a.coverImageAlt || ''} className="aspect-[16/10] w-full object-cover" loading="lazy" />
-                    ) : (
-                      <div className="flex aspect-[16/10] w-full items-center justify-center bg-gradient-to-br from-[#3A1A10] via-[#7A2414] to-[#B3261E]" aria-hidden="true">
-                        <Logo size={56} />
-                      </div>
-                    )}
-                    <div className="flex flex-1 flex-col p-4">
-                      <ArticleMeta article={a} />
-                      <h3 dir="auto" className="mt-2 line-clamp-3 text-[1.125rem] leading-snug font-semibold group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
-                        {a.title}
-                      </h3>
-                      {a.excerpt && <p dir="auto" className="mt-2 line-clamp-3 text-[0.9375rem] text-ink-soft">{a.excerpt}</p>}
-                      {a.authorDisplayName && <p className="mt-auto pt-3 text-[0.875rem] text-muted">By {a.authorDisplayName}</p>}
-                    </div>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <ArticleShowcase articles={latest} />
           ) : (
             <EmptyState
               title="Our first reports are on their way"
@@ -255,34 +218,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               <div>
                 <span className="block h-0.5 w-10 bg-[#F2C14E]" aria-hidden="true" />
                 <h2 className="mt-4 text-[1.75rem] font-semibold text-white sm:text-[2rem]">Videos</h2>
-                <p className="mt-2 max-w-[60ch] text-white/75">Talks, statements and reports on video. Press play to watch here on our website.</p>
+                <p className="mt-2 max-w-[60ch] text-white/75">Talks, statements and reports on video, playing one after another here on our website.</p>
               </div>
               <button type="button" onClick={() => onNavigate('videos')} className="shrink-0 cursor-pointer self-start rounded-lg border border-white/40 px-4 py-2 font-semibold text-white hover:bg-white/10 sm:self-auto">All videos</button>
             </div>
-            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {latestVideos.map((v) => {
-                const thumb = v.coverImageUrl || videoThumbnail(v.videoUrl);
-                return (
-                  <li key={v.id} className="min-w-0">
-                    <a href={`/news/${encodeURIComponent(v.slug || v.id)}`} className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white/[0.06] text-white no-underline ring-1 ring-white/10 hover:ring-[#F2C14E]/60">
-                      <span className="relative block aspect-video w-full overflow-hidden bg-black">
-                        {thumb ? (
-                          <MediaImage src={thumb} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
-                        ) : (
-                          <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#3A1A10] via-[#7A2414] to-[#B3261E]"><Logo size={48} /></span>
-                        )}
-                        <PlayBadge />
-                      </span>
-                      <span className="flex flex-1 flex-col p-4">
-                        <span className="text-[0.8125rem] text-[#F2C14E]">{formatDate(v.publishedAt || v.createdAt)}</span>
-                        <span dir="auto" className="mt-1.5 line-clamp-3 text-[1.0625rem] leading-snug font-semibold group-hover:underline group-hover:underline-offset-4">{v.title}</span>
-                        {v.authorDisplayName && <span className="mt-auto pt-3 text-[0.875rem] text-white/60">By {v.authorDisplayName}</span>}
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+            <VideoShowcase videos={latestVideos} />
           </Container>
         </section>
       )}
