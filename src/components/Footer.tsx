@@ -60,6 +60,11 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => (
           <p className="mt-4 text-[0.9688rem] leading-relaxed">
             We are not a political party, and we are not affiliated with any government.
           </p>
+          <a href={facebookLink(useData().siteSettings?.facebookPageUrl)} target="_blank" rel="noopener noreferrer"
+            className="mt-5 inline-flex items-center gap-3 rounded-full bg-[#1877F2] py-1.5 ps-1.5 pe-5 font-semibold text-white no-underline shadow-[0_8px_24px_-8px_rgba(24,119,242,0.8)] hover:bg-[#166FE5]">
+            <img src="/images/facebook/profile.jpg" alt="" className="h-10 w-10 rounded-full ring-2 ring-white" />
+            Follow us on Facebook
+          </a>
         </div>
 
         <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-3">

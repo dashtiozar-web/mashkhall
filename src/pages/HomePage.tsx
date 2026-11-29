@@ -13,8 +13,9 @@ import { Facebook, Vote } from 'lucide-react';
 import { MZ_DEFINITION } from './AboutPage';
 import { KurdistanCover } from '../components/KurdistanCover';
 import { CampaignSection } from '../components/CampaignPoster';
-import { FacebookFeed, facebookLink } from '../components/FacebookFeed';
+import { embeddablePage, FacebookFeed } from '../components/FacebookFeed';
 import { ArticleShowcase } from '../components/Showcase';
+import { FacebookPageCard } from '../components/FacebookPageCard';
 import { VideoShowcase } from '../components/VideoShowcase';
 import { TorchEmblem } from '../components/TorchEmblem';
 
@@ -55,6 +56,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const latest = published.filter((a) => a.contentType !== 'video_speech');
   const latestVideos = published.filter((a) => a.contentType === 'video_speech' && videoEmbed(a.videoUrl));
   const areas = siteSettings.areasOfWork || [];
+  const hasFeed = Boolean(embeddablePage(siteSettings.facebookPageUrl));
 
   return (
     <>
@@ -161,26 +163,27 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         </section>
       )}
 
-      {/* Activities from our Facebook Page */}
-      <section className="border-y border-line bg-stone">
-        <Container className="py-12 sm:py-16">
-          <div className="grid gap-10 lg:grid-cols-[1fr_minmax(0,500px)] lg:items-start">
-            <div className="lg:sticky lg:top-28">
-              <p className="text-[0.9375rem] font-semibold text-navy">Our activities</p>
-              <h2 className="mt-2 text-[2rem] leading-tight font-semibold sm:text-[2.5rem]">What we’ve been doing</h2>
-              <p className="mt-4 max-w-[52ch] text-[1.0625rem] text-ink-soft">
-                Demonstrations, workshops, commemorations and online meetings, shared as they happen on our Facebook Page.
-                Follow the Page to see every new post.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <Button onClick={() => onNavigate('activities')}>See all activities</Button>
-                <a href={facebookLink(siteSettings.facebookPageUrl)} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#1877F2] px-5 py-2.5 font-semibold text-white no-underline hover:bg-[#0f63d4]">
-                  <Facebook className="h-5 w-5" aria-hidden="true" /> Follow us on Facebook
-                </a>
+      {/* Our Facebook Page: follow it, then see its latest posts */}
+      <section className="fb-section relative overflow-hidden border-y border-[#2a1a10]">
+        <Container className="relative py-14 sm:py-20">
+          <div className="text-center">
+            <p className="inline-flex items-center gap-2 rounded-full bg-[#1877F2]/15 px-4 py-1.5 text-[0.9375rem] font-semibold text-[#8AB8FF] ring-1 ring-[#1877F2]/40">
+              <Facebook className="h-4 w-4" aria-hidden="true" /> Follow us on Facebook
+            </p>
+            <h2 className="mt-4 text-[2rem] leading-tight font-semibold text-white sm:text-[2.75rem]">Join us on our Facebook Page</h2>
+            <p className="mx-auto mt-3 max-w-[56ch] text-[1.0625rem] text-white/75">
+              Demonstrations, workshops, commemorations and online meetings, shared as they happen. One tap on Follow and our news comes to you.
+            </p>
+          </div>
+          {/* With the Page's own address saved, its latest posts show beside the card. */}
+          <div className={`mt-10 grid gap-8 ${hasFeed ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,500px)] lg:items-start' : 'mx-auto max-w-[780px]'}`}>
+            <div className={hasFeed ? 'lg:sticky lg:top-28' : ''}>
+              <FacebookPageCard />
+              <div className="mt-5 flex justify-center">
+                <Button variant="secondary" onClick={() => onNavigate('activities')}>See all activities</Button>
               </div>
             </div>
-            <FacebookFeed height={700} />
+            {hasFeed && <FacebookFeed height={760} />}
           </div>
         </Container>
       </section>
