@@ -10,9 +10,9 @@ import { useData } from '../context/DataContext';
  * applications that are pending or declined are not counted.
  */
 export const useMemberCount = () => {
-  const { publicProfiles } = useData();
-  const active = publicProfiles.filter((p) => p.membershipStatus !== 'suspended');
-  return { total: new Set(active.map((p) => p.id)).size, profiles: active };
+  // Numbers only: one nameless entry per active member, counted by the server.
+  const { countedMembers } = useData();
+  return { total: countedMembers.length, profiles: countedMembers };
 };
 
 export const MemberCount: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {

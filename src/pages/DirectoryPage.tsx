@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { Button, Container, EmptyState, PageHeader, SectionHeading } from '../components/ui';
 import { PersonCard } from '../components/PersonCard';
+import { MemberNumbers } from '../components/MemberNumbers';
 import { TopMembers } from '../components/TopMembers';
 import { LandmarkImage } from '../components/LandmarkImage';
 import { landmarkName } from '../lib/landmarks';
@@ -32,7 +33,7 @@ const resolveLevel = (profile: PublicProfile): MemberHierarchyLevel => {
 };
 
 export const DirectoryPage: React.FC<DirectoryPageProps> = ({ onNavigate }) => {
-  const { chapters, publicProfiles } = useData();
+  const { chapters, publicProfiles, countedMembers } = useData();
   const [chapterFilter, setChapterFilter] = useState('all');
   const [search, setSearch] = useState('');
   const activeChapters = chapters.filter((c) => !c.isArchived);
@@ -73,7 +74,7 @@ export const DirectoryPage: React.FC<DirectoryPageProps> = ({ onNavigate }) => {
                   <LandmarkImage council={chapter} className="aspect-[16/9] w-full" />
                   <span className="flex flex-1 flex-col p-6">
                     <span className="font-serif text-[1.5rem] font-semibold text-ink group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">{chapter.name}</span>
-                    <span className="text-[0.9063rem] text-muted">{(() => { const n = publicProfiles.filter((p) => p.chapterId === chapter.id).length; return `${n} ${n === 1 ? "member" : "members"}`; })()} · {landmarkName(chapter)}</span>
+                    <span className="text-[0.9063rem] text-muted">{(() => { const n = countedMembers.filter((p) => p.chapterId === chapter.id).length; return `${n} ${n === 1 ? "member" : "members"}`; })()} · {landmarkName(chapter)}</span>
                   </span>
                 </a>
               </li>
@@ -87,13 +88,13 @@ export const DirectoryPage: React.FC<DirectoryPageProps> = ({ onNavigate }) => {
                   <LandmarkImage council={chapter} className="aspect-[16/9] w-full" />
                   <span className="flex flex-1 flex-col p-6">
                     <span className="font-serif text-[1.5rem] font-semibold text-ink group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">{chapter.name}</span>
-                    <span className="text-[0.9063rem] text-muted">{(() => { const n = publicProfiles.filter((p) => p.chapterId === chapter.id).length; return `${n} ${n === 1 ? "member" : "members"}`; })()} · {landmarkName(chapter)}</span>
+                    <span className="text-[0.9063rem] text-muted">{(() => { const n = countedMembers.filter((p) => p.chapterId === chapter.id).length; return `${n} ${n === 1 ? "member" : "members"}`; })()} · {landmarkName(chapter)}</span>
                   </span>
                 </a>
               </li>
             ))}
           </ul>
-          <div className="mt-14"><TopMembers onNavigate={onNavigate} /></div>
+          {tierView.canSee && <div className="mt-14"><TopMembers onNavigate={onNavigate} /></div>}
           <div className="mt-6 flex flex-col gap-4 rounded-3xl border border-line bg-navy-tint p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-[1.375rem] font-semibold">Our structure</h2>
@@ -108,9 +109,12 @@ export const DirectoryPage: React.FC<DirectoryPageProps> = ({ onNavigate }) => {
         <Container className="py-16 sm:py-20">
           <SectionHeading
             title="Our people"
-            intro="Every approved member of Mashkhally Zhyanawa."
+            intro={tierView.canSee ? "Every approved member of Mashkhally Zhyanawa." : "How many members Mashkhally Zhyanawa has."}
           />
 
+          {!tierView.canSee ? (
+            <MemberNumbers />
+          ) : (<>
           {publicProfiles.length > 0 && (
             <div className="mb-12 flex flex-col gap-4 sm:flex-row sm:items-center">
               <label className="relative block w-full sm:w-80">
@@ -163,6 +167,7 @@ export const DirectoryPage: React.FC<DirectoryPageProps> = ({ onNavigate }) => {
               ))}
             </div>
           )}
+          </>)}
         </Container>
       </section>
     </>

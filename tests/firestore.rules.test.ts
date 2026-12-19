@@ -183,8 +183,17 @@ describe('Private data is not public', () => {
     await assertSucceeds(getDoc(doc(asUser(MALLORY), 'applications', `app-${MALLORY}`)));
   });
 
-  it('public profiles stay readable by everyone', async () => {
-    await assertSucceeds(getDoc(doc(asAnon(), 'public_profiles', CAROL)));
+  it('member profiles are seen only by Pêşeng members and staff (and each member their own)', async () => {
+    await assertFails(getDoc(doc(asAnon(), 'public_profiles', CAROL)));
+    await assertFails(getDocs(collection(asAnon(), 'public_profiles')));
+    await assertFails(getDoc(doc(asUser(MALLORY), 'public_profiles', CAROL)));
+    // Bob is an active member but not Pêşeng: he sees numbers only, not Carol.
+    await assertFails(getDoc(doc(asUser(BOB), 'public_profiles', CAROL)));
+    await assertFails(getDocs(collection(asUser(BOB), 'public_profiles')));
+    await assertSucceeds(getDoc(doc(asUser(CAROL), 'public_profiles', CAROL)));
+    await assertSucceeds(getDocs(collection(asUser(ADMIN), 'public_profiles')));
+    await env.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), 'members', BOB), { tier: 'peshang' }); });
+    await assertSucceeds(getDocs(collection(asUser(BOB), 'public_profiles')));
   });
 });
 
@@ -697,9 +706,11 @@ describe('Appreciation drafts stay private', () => {
 describe('Organisation structure appointments', () => {
   const seat = (id: string, o: Record<string, unknown>) => ({ id, memberId: CAROL, memberName: 'Carol', assignedAt: NOW, assignedBy: ADMIN, ...o });
 
-  it('everyone can see appointments; only the website server makes them', async () => {
+  it('only Pêşeng members and staff see appointments; only the website server makes them', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'org_assignments', 'board__president'), seat('board__president', { unit: 'board', positionId: 'president' })); });
-    await assertSucceeds(getDocs(collection(asAnon(), 'org_assignments')));
+    await assertFails(getDocs(collection(asAnon(), 'org_assignments')));
+    await assertFails(getDocs(collection(asUser(BOB), 'org_assignments')));
+    await assertSucceeds(getDocs(collection(asUser(ADMIN), 'org_assignments')));
     await assertFails(setDoc(doc(asUser(ADMIN), 'org_assignments', 'board__head_of_media'), seat('board__head_of_media', { unit: 'board', positionId: 'head_of_media' })));
     await assertFails(setDoc(doc(asUser(CAROL), 'org_assignments', 'board__head_of_media'), seat('board__head_of_media', { unit: 'board', positionId: 'head_of_media', assignedBy: CAROL })));
     await assertFails(setDoc(doc(asUser(REVIEWER), 'org_assignments', 'board__head_of_media'), seat('board__head_of_media', { unit: 'board', positionId: 'head_of_media', assignedBy: REVIEWER })));
@@ -811,11 +822,14 @@ describe('Activity answers: attending or cannot attend', () => {
     await assertSucceeds(updateDoc(doc(asUser(ADMIN), 'news_banners', 'act1', 'registrations', CAROL), { attended: true, attendedAt: NOW, attendedBy: ADMIN }));
   });
 
-  it('answers are public; visitors cannot answer; closed responses are respected', async () => {
+  it('who answered is private; visitors cannot answer; closed responses are respected', async () => {
     await seed();
     await assertSucceeds(answer(asUser(CAROL), CAROL, 'attending', 1));
-    await assertSucceeds(getDocs(collection(asAnon(), 'news_banners', 'act1', 'registrations')));
-    await assertSucceeds(getDocs(query(collectionGroup(asAnon(), 'registrations'), where('userId', '==', CAROL))));
+    await assertFails(getDocs(collection(asAnon(), 'news_banners', 'act1', 'registrations')));
+    await assertFails(getDocs(query(collectionGroup(asAnon(), 'registrations'), where('userId', '==', CAROL))));
+    await assertSucceeds(getDoc(doc(asUser(CAROL), 'news_banners', 'act1', 'registrations', CAROL)));
+    await assertSucceeds(getDocs(query(collectionGroup(asUser(CAROL), 'registrations'), where('userId', '==', CAROL))));
+    await assertSucceeds(getDocs(collection(asUser(ADMIN), 'news_banners', 'act1', 'registrations')));
     await assertFails(setDoc(doc(asAnon(), 'news_banners', 'act1', 'registrations', 'anon'), reg('anon', 'attending')));
     await seed({ registrationOpen: false });
     await assertFails(answer(asUser(BOB), BOB, 'attending', 1));

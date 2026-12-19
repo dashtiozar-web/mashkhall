@@ -49,9 +49,9 @@ const curve = (a: Node, b: Node) => {
 };
 
 export const UKCouncilMap: React.FC<{ onOpen?: (councilId: string) => void }> = ({ onOpen }) => {
-  const { chapters, publicProfiles } = useData();
+  const { chapters, publicProfiles, countedMembers } = useData();
   const assignments = useAssignments();
-  const stats = useMemo(() => councilStats(chapters, publicProfiles), [chapters, publicProfiles]);
+  const stats = useMemo(() => councilStats(chapters, countedMembers), [chapters, countedMembers]);
   const [selected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const regionRefs = useRef<Record<string, SVGPathElement | null>>({});
@@ -90,7 +90,7 @@ export const UKCouncilMap: React.FC<{ onOpen?: (councilId: string) => void }> = 
     return m;
   }, [stats, found]);
 
-  const total = new Set(publicProfiles.filter((p) => p.membershipStatus !== 'suspended').map((p) => p.id)).size;
+  const total = countedMembers.length;
   const leaderOf = (id: string) => {
     const a = assignments?.find((x) => x.id === `council__${id}__council_leader`);
     return a ? publicProfiles.find((p) => p.id === a.memberId)?.displayName : undefined;
@@ -197,8 +197,8 @@ export const UKCouncilMap: React.FC<{ onOpen?: (councilId: string) => void }> = 
 
 /** Live league of the provinces and countries by approved members, with growth and recognition. */
 export const CouncilRanking: React.FC<{ compact?: boolean }> = ({ compact }) => {
-  const { chapters, publicProfiles } = useData();
-  const stats = useMemo(() => councilStats(chapters, publicProfiles), [chapters, publicProfiles]);
+  const { chapters, countedMembers } = useData();
+  const stats = useMemo(() => councilStats(chapters, countedMembers), [chapters, countedMembers]);
   const max = Math.max(1, ...stats.map((s) => s.members));
   const topGrowth = Math.max(0, ...stats.map((s) => s.growth));
   const total = stats.reduce((n, s) => n + s.members, 0);

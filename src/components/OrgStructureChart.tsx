@@ -1,3 +1,4 @@
+import { useData } from '../context/DataContext';
 import React, { useMemo, useState } from 'react';
 import { Users } from 'lucide-react';
 import { CityChapter, NewsBanner, PublicProfile } from '../types';
@@ -35,6 +36,8 @@ type Ctx = Pick<ChartProps, 'renderAction' | 'admin'> & {
   seats: Map<string, Assignment>;
   profile: (id: string) => PublicProfile | undefined;
   councilName: (id?: string) => string;
+  /** Who holds each position is shown only to Pêşeng members and staff. */
+  hidden?: boolean;
 };
 
 const SeatCard: React.FC<{ seat: Seat; ctx: Ctx; size?: 'lg' | 'md' | 'sm'; showCouncil?: boolean; label?: string }> = ({ seat, ctx, size = 'md', showCouncil, label }) => {
@@ -67,6 +70,8 @@ const SeatCard: React.FC<{ seat: Seat; ctx: Ctx; size?: 'lg' | 'md' | 'sm'; show
               </span>
             )}
           </>
+        ) : ctx.hidden ? (
+          <span className="block text-[0.875rem] text-muted italic">Shown to Pêşeng members</span>
         ) : (
           <span className="block text-[0.9375rem] text-muted italic">Vacant</span>
         )}
@@ -218,14 +223,15 @@ export const OrgStructureChart: React.FC<ChartProps> = ({ assignments, profiles,
   const seatsMap = useMemo(() => byId(assignments), [assignments]);
   const profileMap = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const councilName = (id?: string) => councils.find((c) => c.id === id)?.name || id || '';
-  const ctx: Ctx = { seats: seatsMap, profile: (id) => profileMap.get(id), councilName, renderAction, admin };
   const tierView = useTiers();
+  const ctx: Ctx = { seats: seatsMap, profile: (id) => profileMap.get(id), councilName, renderAction, admin, hidden: !admin && !tierView.canSee };
   const [selected, setSelected] = useState(initialCouncil || councils[0]?.id || '');
   const council = councils.find((c) => c.id === selected) || councils[0];
   const board = boardSeats();
   const production = productionSeats();
   const webadmin = webadminSeats();
-  const count = (cid: string) => profiles.filter((p) => p.chapterId === cid).length;
+  const { countedMembers } = useData();
+  const count = (cid: string) => countedMembers.filter((p) => p.chapterId === cid).length;
   const filledIn = (cid: string) => councilSeats(cid).filter((s) => seatsMap.has(s.id) && (admin || profileMap.has(seatsMap.get(s.id)!.memberId))).length;
   const totalCouncilSeats = council ? councilSeats(council.id).length : 0;
 
@@ -263,8 +269,8 @@ export const OrgStructureChart: React.FC<ChartProps> = ({ assignments, profiles,
               <button key={c.id} type="button" role="tab" aria-selected={on} onClick={() => setSelected(c.id)}
                 className={`cursor-pointer rounded-2xl border p-3 text-start transition ${on ? 'border-navy bg-navy text-white' : 'border-line bg-surface hover:border-navy/50'}`}>
                 <span className="block font-semibold">{c.name}</span>
-                <span className={`block truncate text-[0.8125rem] ${on ? 'text-white/85' : 'text-muted'}`}>Lobby Supervisor: {lp?.displayName || (admin && lead?.memberName) || 'Vacant'}</span>
-                <span className={`block text-[0.8125rem] ${on ? 'text-white/85' : 'text-muted'}`}>{count(c.id)} members · {filledIn(c.id)}/{councilSeats(c.id).length} positions</span>
+                <span className={`block truncate text-[0.8125rem] ${on ? 'text-white/85' : 'text-muted'}`}>Lobby Supervisor: {ctx.hidden ? '—' : lp?.displayName || (admin && lead?.memberName) || 'Vacant'}</span>
+                <span className={`block text-[0.8125rem] ${on ? 'text-white/85' : 'text-muted'}`}>{count(c.id)} members{ctx.hidden ? '' : <> · {filledIn(c.id)}/{councilSeats(c.id).length} positions</>}</span>
               </button>
             );
           })}
@@ -272,7 +278,7 @@ export const OrgStructureChart: React.FC<ChartProps> = ({ assignments, profiles,
         {council && (
           <div role="tabpanel" className="mt-6">
             <CouncilTeam council={council} ctx={ctx} activities={activities} memberCount={count(council.id)} />
-            <p className="mt-3 text-center text-[0.875rem] text-muted">{filledIn(council.id)} of {totalCouncilSeats} positions filled in {council.name}.</p>
+            {!ctx.hidden && <p className="mt-3 text-center text-[0.875rem] text-muted">{filledIn(council.id)} of {totalCouncilSeats} positions filled in {council.name}.</p>}
           </div>
         )}
       </section>

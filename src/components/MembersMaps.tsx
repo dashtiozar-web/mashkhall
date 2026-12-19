@@ -1,5 +1,6 @@
+import { useAuth } from '../context/AuthContext';
+import { useTierStats } from '../lib/memberCounts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useTiers } from '../lib/useTiers';
 import placesConfig from '../config/administrations.json';
 import { Globe3D } from './Globe3D';
 import { useSvgZoom, ZoomControls } from './MapZoom';
@@ -25,30 +26,26 @@ interface Node { stat: CouncilStat; x: number; y: number }
 const kuName = (id: string) => PROVINCES.find((p) => p.id === id)?.ku || COUNTRIES.find((c) => c.id === id)?.ku || '';
 
 const useGroupStats = (ids: string[]) => {
-  const { chapters, publicProfiles } = useData();
+  const { chapters, countedMembers } = useData();
   return useMemo(() => {
     const groups = ids.map((id) => chapters.find((c) => c.id === id)).filter(Boolean) as typeof chapters;
-    return councilStats(groups, publicProfiles);
-  }, [chapters, publicProfiles, ids]);
+    return councilStats(groups, countedMembers);
+  }, [chapters, countedMembers, ids]);
 };
 
-/** How many of each kind of membership, per province or country: only for Pêşeng members and staff. */
+/**
+ * How many of each kind of membership, per province or country: numbers only,
+ * shown to every signed-in member (visitors see only the totals).
+ */
 type TierCount = Record<'peshang' | 'pishtiwan' | 'komar', number>;
 const useTierCounts = () => {
-  const { publicProfiles } = useData();
-  const { canSee, tiers } = useTiers();
+  const { isMember, isAdmin } = useAuth();
+  const stats = useTierStats(isMember || isAdmin);
   return useMemo(() => {
     const m = new Map<string, TierCount>();
-    if (!canSee) return { canSee, m };
-    for (const p of publicProfiles) {
-      const t = tiers.get(p.id);
-      if (p.membershipStatus === 'suspended' || !t) continue;
-      const row = m.get(p.chapterId) || { peshang: 0, pishtiwan: 0, komar: 0 };
-      row[t] += 1;
-      m.set(p.chapterId, row);
-    }
-    return { canSee, m };
-  }, [publicProfiles, canSee, tiers]);
+    for (const [ch, t] of Object.entries(stats?.byChapter || {})) m.set(ch, { peshang: t.peshang, pishtiwan: t.pishtiwan, komar: t.komar });
+    return { canSee: Boolean(stats), m };
+  }, [stats]);
 };
 
 /** Public totals by city and by independent administration (no names, no kinds). */
@@ -65,8 +62,8 @@ const usePlaceStats = () => {
   return stats;
 };
 const useAllMembers = () => {
-  const { publicProfiles } = useData();
-  return publicProfiles.filter((p) => p.membershipStatus !== 'suspended').length;
+  const { countedMembers } = useData();
+  return countedMembers.length;
 };
 const pct = (n: number, total: number) => (total ? `${Math.round((n / total) * 1000) / 10}%` : '0%');
 

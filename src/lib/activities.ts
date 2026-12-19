@@ -206,3 +206,20 @@ export const loadRegistrations = async (bannerId: string): Promise<ActivityRegis
   const snap = await getDocs(collection(db, 'news_banners', bannerId, 'registrations'));
   return snap.docs.map((d) => ({ ...(d.data() as ActivityRegistration), userId: d.id })).sort((a, b) => a.name.localeCompare(b.name));
 };
+
+/** Numbers of answers per activity (and per province or country), without names. */
+export interface ActivityCount { attending: number; notAttending: number; attended: number; byChapter: Record<string, { attending: number; notAttending: number; attended: number }> }
+export const useActivityCounts = (ids: string[]) => {
+  const key = ids.join(',');
+  const [counts, setCounts] = useState<Record<string, ActivityCount> | null>(null);
+  useEffect(() => {
+    if (!key) { setCounts({}); return; }
+    let alive = true;
+    fetch(`/api/activity-counts?ids=${encodeURIComponent(key)}`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d) => { if (alive) setCounts(d); })
+      .catch(() => { if (alive) setCounts({}); });
+    return () => { alive = false; };
+  }, [key]);
+  return counts;
+};

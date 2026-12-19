@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { countEntries, usePlaceStats } from '../lib/memberCounts';
 import { 
   collection, 
   doc, 
@@ -53,6 +54,8 @@ interface DataContextType {
   activeBanners: Banner[];
   donationConfig: DonationConfig | null;
   publicProfiles: PublicProfile[];
+  /** One nameless entry per active member, by place: for counting only. */
+  countedMembers: PublicProfile[];
   siteSettings: SiteSettings;
   userActivities: UserActivityRecord[];
   loading: boolean;
@@ -175,23 +178,41 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribers.forEach(unsub => unsub());
   }, [canSeeAllArticles, currentUid]);
 
-  // Subscribe to public profiles (directory)
+  // Whether this account is an active Pêşeng member (they may see members).
+  const [peshangKey, setPeshangKey] = useState('');
   useEffect(() => {
+    if (!currentUid) { setPeshangKey(''); return; }
+    return onSnapshot(doc(db, 'members', currentUid),
+      (d) => setPeshangKey(d.exists() ? `${d.data().tier || ''}|${d.data().status || ''}` : ''),
+      () => setPeshangKey(''));
+  }, [currentUid]);
+
+  // Member profiles are private: only Pêşeng members and staff may read them
+  // all (the database rules decide). Everyone else gets just their own.
+  useEffect(() => {
+    const visible = (list: PublicProfile[]) => list.filter((p) => p.membershipStatus !== 'suspended');
+    let stopOwn: (() => void) | undefined;
+    const own = () => {
+      if (!currentUid) { setPublicProfiles([]); return; }
+      stopOwn = onSnapshot(doc(db, 'public_profiles', currentUid),
+        (d) => setPublicProfiles(d.exists() ? visible([{ ...d.data(), id: d.id } as PublicProfile]) : []),
+        () => setPublicProfiles([]));
+    };
+    if (!currentUid) { setPublicProfiles([]); return; }
+    let stopAll: (() => void) | undefined;
     try {
-      const q = collection(db, 'public_profiles');
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        // Only real, consented profiles are ever shown publicly.
-        // Suspended members are hidden from the directory until reactivated.
-        setPublicProfiles(snapshot.docs.map(d => ({ ...d.data(), id: d.id } as PublicProfile)).filter(p => p.membershipStatus !== 'suspended'));
-      }, (err) => {
-        console.warn('Public profiles note:', err);
-        setPublicProfiles([]);
-      });
-      return () => unsubscribe();
+      stopAll = onSnapshot(collection(db, 'public_profiles'),
+        (snapshot) => setPublicProfiles(visible(snapshot.docs.map((d) => ({ ...d.data(), id: d.id } as PublicProfile)))),
+        () => { stopAll = undefined; own(); });
     } catch {
-      setPublicProfiles([]);
+      own();
     }
-  }, []);
+    return () => { stopAll?.(); stopOwn?.(); };
+  }, [currentUid, isAdmin, peshangKey]);
+
+  // How many members there are in each place (numbers only, for everyone).
+  const placeStats = usePlaceStats();
+  const countedMembers = useMemo(() => countEntries(placeStats), [placeStats]);
 
   // Subscribe to site announcements & banners
   useEffect(() => {
@@ -977,6 +998,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeBanners,
         donationConfig,
         publicProfiles,
+        countedMembers,
         siteSettings,
         userActivities,
         loading,

@@ -396,6 +396,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/members/$(uid())).data.get('tier', '') == 'peshang'
         && get(/databases/$(database)/documents/members/$(uid())).data.get('status', '') == 'active';
     }
+    // Pêşeng members and staff: the only people who may see who our members are.
+    function canSeeMembers() {
+      return isMembershipStaff() || isStaff() || canManageBanners() || isPeshang();
+    }
     match /member_tiers/{memberId} {
       allow read: if isMembershipStaff() || isPeshang();
       allow create, update: if isMembershipStaff()
@@ -439,7 +443,11 @@ service cloud.firestore {
           && after.get(e.periodQuarter, 0) == before.get(e.periodQuarter, 0) + e.points;
       }
 
-      allow read: if true;
+      // Who our members are is private. Only Pêşeng members and staff see
+      // members' profiles; everyone else (visitors, Piştîwan, Komar) sees only
+      // numbers, from the website server. Each member can read their own.
+      allow get: if canSeeMembers() || (signedIn() && profileId == uid());
+      allow list: if canSeeMembers();
 
       // A member can publish their own profile only if their private member
       // record records consent, and only with self-service fields. Rank,
@@ -846,9 +854,10 @@ service cloud.firestore {
     match /{path=**}/comments/{anyCommentId} {
       allow list: if isContentStaff();
     }
-    // Activity answers are public, also when searched across activities.
+    // Activity answers, also when searched across activities: names are
+    // seen only by Pêşeng members and staff; each member sees their own.
     match /{path=**}/registrations/{registrationUserId} {
-      allow read: if true;
+      allow read: if canSeeMembers() || (signedIn() && resource.data.userId == uid());
     }
 
     // ------------------------------------------------------------------
@@ -1280,8 +1289,10 @@ service cloud.firestore {
     match /org_assignments/{seatId} {
       // Appointments are made only by the website server (worker/members.js),
       // which updates the member's record, card and profile in the same step
-      // and records the change in position_history.
-      allow read: if true;
+      // and records the change in position_history. Who holds which position
+      // is visible to Pêşeng members and staff; each member sees their own.
+      allow get: if canSeeMembers() || (signedIn() && resource.data.memberId == uid());
+      allow list: if canSeeMembers() || (signedIn() && resource.data.memberId == uid());
       allow create, update: if false;
       allow delete: if isAdmin();
     }
@@ -1362,8 +1373,8 @@ service cloud.firestore {
       allow delete: if canManageBanners();
 
       // One response per member per activity: "attending" or "not_attending".
-      // Responses are public (members are listed publicly); organisers
-      // confirm actual attendance separately.
+      // Responses: who answered is private (Pêşeng members and staff);
+      // organisers confirm actual attendance separately.
       match /registrations/{userId} {
         function banner() {
           return get(/databases/$(database)/documents/news_banners/$(bannerId)).data;
@@ -1396,7 +1407,10 @@ service cloud.firestore {
             && banner().get('registrationOpen', true) == true;
         }
 
-        allow read: if true;
+        // Who answered is seen only by Pêşeng members, staff and organisers;
+        // everyone else sees the numbers (from the website server) and their own answer.
+        allow get: if canSeeMembers() || (signedIn() && userId == uid());
+        allow list: if canSeeMembers();
         allow create: if canRespond() && selfFieldsOk()
           && !('attended' in request.resource.data)
           && countChange(false, isAttending());

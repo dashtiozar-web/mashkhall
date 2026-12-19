@@ -16,12 +16,12 @@ const Thumb: React.FC<{ id: string }> = ({ id }) => {
  * the five provinces of Kurdistan, from the public member list.
  */
 export const MembersByPlace: React.FC<{ onOpen?: (slug: string) => void }> = ({ onOpen }) => {
-  const { chapters, publicProfiles } = useData();
+  const { chapters, countedMembers } = useData();
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const p of publicProfiles) if (p.chapterId) m.set(p.chapterId, (m.get(p.chapterId) || 0) + 1);
+    for (const p of countedMembers) if (p.chapterId) m.set(p.chapterId, (m.get(p.chapterId) || 0) + 1);
     return m;
-  }, [publicProfiles]);
+  }, [countedMembers]);
 
   const abroad = ABROAD_IDS.map((id) => ({ id, name: COUNTRIES.find((c) => c.id === id)!.name, ku: COUNTRIES.find((c) => c.id === id)!.ku, n: counts.get(id) || 0 }));
   const provinces = PROVINCE_IDS.map((id) => {

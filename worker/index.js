@@ -15,8 +15,9 @@ import { handleMeetings, runSchedule } from './meetings.js';
 import { logo } from './appreciation.js';
 import { handleMembers } from './members.js';
 import { handleCertificates } from './certificates.js';
-import { PROJECT, DATABASE, queryDocs, commit } from './firestore.js';
+import { PROJECT, DATABASE, queryDocs, commit, getDoc, bearer, verifyIdToken } from './firestore.js';
 import placesConfig from '../src/config/administrations.json';
+import { OWNER } from './context.js';
 
 const ADMINISTRATIONS = placesConfig.administrations;
 
@@ -315,6 +316,55 @@ const placeStats = async (env) => {
 };
 
 /**
+ * How many members answered each activity (numbers only, by province or
+ * country): the names are seen only by Pêşeng members and staff.
+ */
+const activityCounts = async (url, env) => {
+  const ids = (url.searchParams.get('ids') || '').split(',').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9_-]{1,120}$/.test(x)).slice(0, 30);
+  const out = {};
+  await Promise.all(ids.map(async (id) => {
+    const rows = await queryDocs(env, `news_banners/${id}/registrations`).catch(() => []);
+    const row = { attending: 0, notAttending: 0, attended: 0, byChapter: {} };
+    for (const r of rows) {
+      const k = (r.status || 'attending') === 'not_attending' ? 'notAttending' : 'attending';
+      const ch = r.chapterId || '';
+      row[k] += 1;
+      if (r.attended) row.attended += 1;
+      row.byChapter[ch] = row.byChapter[ch] || { attending: 0, notAttending: 0, attended: 0 };
+      row.byChapter[ch][k] += 1;
+      if (r.attended) row.byChapter[ch].attended += 1;
+    }
+    out[id] = row;
+  }));
+  return json(out, 200, { 'cache-control': 'public, max-age=60' });
+};
+
+/**
+ * How many Pêşeng, Piştîwan and Komar members there are, in all and in each
+ * province or country: numbers only, never names. For signed-in active
+ * members and administrators; visitors see only the totals of place-stats.
+ */
+const tierStats = async (request, env) => {
+  const who = await verifyIdToken(bearer(request));
+  if (!who) return json({ error: 'Please sign in.' }, 401);
+  const [me, admin] = await Promise.all([getDoc(env, `members/${who.uid}`), getDoc(env, `admins/${who.uid}`)]);
+  const owner = who.email.toLowerCase() === OWNER && who.emailVerified;
+  if (!admin && !owner && !(me && me.status === 'active')) return json({ error: 'For members only.' }, 403);
+  const members = await queryDocs(env, 'members', { where: [['status', '==', 'active']] });
+  const total = { peshang: 0, pishtiwan: 0, komar: 0, unknown: 0 };
+  const byChapter = {};
+  for (const m of members) {
+    const t = ['peshang', 'pishtiwan', 'komar'].includes(m.tier) ? m.tier : 'unknown';
+    total[t] += 1;
+    const ch = m.chapterId || '';
+    if (!ch) continue;
+    byChapter[ch] = byChapter[ch] || { peshang: 0, pishtiwan: 0, komar: 0, unknown: 0 };
+    byChapter[ch][t] += 1;
+  }
+  return json({ total, byChapter, members: members.length, updatedAt: new Date().toISOString() }, 200, { 'cache-control': 'private, max-age=60' });
+};
+
+/**
  * Kinds of membership were briefly public on member profiles. Move any that
  * remain to member_tiers (readable only by Pêşeng members and staff).
  */
@@ -394,6 +444,8 @@ export default {
     if (url.pathname.startsWith('/api/meetings/')) return handleMeetings(request, env);
     if (url.pathname === '/api/logo') return logo(request, env);
     if (url.pathname === '/api/place-stats') return placeStats(env);
+    if (url.pathname === '/api/tier-stats') return tierStats(request, env);
+    if (url.pathname === '/api/activity-counts') return activityCounts(url, env);
     if (url.pathname.startsWith('/api/members/') || url.pathname.startsWith('/api/verify/')) return handleMembers(request, env);
     if (url.pathname.startsWith('/api/appreciation/')) return handleCertificates(request, env);
 

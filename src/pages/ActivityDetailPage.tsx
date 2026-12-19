@@ -6,7 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { Button, Container, TextLink } from '../components/ui';
 import { ActivityRegistration, AttendanceResponse, NewsBanner } from '../types';
 import { formatEventDate } from '../lib/newsBanner';
-import { canRegister, cancelRegistration, councilSummary, recordActivityView, respondToActivity, responseOf, useMyRegistration, useRegistrations } from '../lib/activities';
+import { useTiers } from '../lib/useTiers';
+import { canRegister, cancelRegistration, councilSummary, useActivityCounts, recordActivityView, respondToActivity, responseOf, useMyRegistration, useRegistrations } from '../lib/activities';
 import { useData } from '../context/DataContext';
 import { MediaImage } from '../components/MediaImage';
 import { SharePanel } from '../components/SharePanel';
@@ -28,6 +29,9 @@ export const ActivityDetailPage: React.FC<ActivityDetailPageProps> = ({ id, onNa
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
   const mine = useMyRegistration(banner?.id, currentUser?.uid);
   const rows = useRegistrations(banner?.id);
+  // Names of who answered are shown only to Pêşeng members and staff; others see numbers.
+  const names = useTiers().canSee;
+  const counts = useActivityCounts(banner ? [banner.id] : []);
   const { chapters } = useData();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -100,7 +104,13 @@ export const ActivityDetailPage: React.FC<ActivityDetailPageProps> = ({ id, onNa
   const councilName = (cid?: string) => (cid ? chapters.find((c) => c.id === cid)?.name || cid : 'No council');
   const attending = (rows || []).filter((r) => responseOf(r) === 'attending').sort((a, b) => a.name.localeCompare(b.name));
   const notAttending = (rows || []).filter((r) => responseOf(r) === 'not_attending').sort((a, b) => a.name.localeCompare(b.name));
-  const summary = councilSummary(rows || []);
+  const c = banner ? counts?.[banner.id] : undefined;
+  const nAtt = names ? attending.length : c?.attending || 0;
+  const nNot = names ? notAttending.length : c?.notAttending || 0;
+  const summary = names ? councilSummary(rows || []) : Object.entries(c?.byChapter || {})
+    .map(([chapterId, v]) => ({ chapterId, attending: v.attending, notAttending: v.notAttending }))
+    .sort((a, b) => b.attending - a.attending || a.notAttending - b.notAttending || a.chapterId.localeCompare(b.chapterId));
+  const answersLoading = names ? rows === null : counts === null;
   const maxAttending = Math.max(1, ...summary.map((c) => c.attending));
 
   const PersonRow: React.FC<{ r: ActivityRegistration }> = ({ r }) => (
@@ -130,7 +140,7 @@ export const ActivityDetailPage: React.FC<ActivityDetailPageProps> = ({ id, onNa
         {banner.location && (
           <div className="flex items-start gap-2"><MapPin className="mt-1 h-5 w-5 shrink-0 text-navy" aria-hidden="true" /><div><dt className="sr-only">Where</dt><dd dir="auto">{banner.location}</dd></div></div>
         )}
-        <div className="flex items-start gap-2"><Users className="mt-1 h-5 w-5 shrink-0 text-navy" aria-hidden="true" /><div><dt className="sr-only">Attending</dt><dd>{rows ? attending.length : count} attending · {rows ? notAttending.length : 0} can’t attend</dd></div></div>
+        <div className="flex items-start gap-2"><Users className="mt-1 h-5 w-5 shrink-0 text-navy" aria-hidden="true" /><div><dt className="sr-only">Attending</dt><dd>{answersLoading ? count : nAtt} attending · {nNot} can’t attend</dd></div></div>
       </dl>
 
       {banner.videoUrl && <VideoPlayer url={banner.videoUrl} title={`Video: ${banner.message}`} className="mt-10" />}
@@ -197,15 +207,15 @@ export const ActivityDetailPage: React.FC<ActivityDetailPageProps> = ({ id, onNa
 
       <section aria-labelledby="who-heading" className="mt-10">
         <h2 id="who-heading" className="text-[1.5rem] font-semibold">Who’s coming</h2>
-        {rows === null ? (
+        {answersLoading ? (
           <p className="mt-3 text-muted">Loading…</p>
-        ) : rows.length === 0 ? (
+        ) : nAtt + nNot === 0 ? (
           <p className="mt-3 rounded-2xl border border-dashed border-line p-6 text-center text-muted">No responses yet. Be the first to answer.</p>
         ) : (
           <>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <p className="rounded-2xl bg-navy-tint p-4"><span className="block font-serif text-[2rem] leading-none font-semibold tabular-nums text-navy">{attending.length}</span><span className="text-ink-soft">attending</span></p>
-              <p className="rounded-2xl bg-stone p-4"><span className="block font-serif text-[2rem] leading-none font-semibold tabular-nums">{notAttending.length}</span><span className="text-ink-soft">cannot attend</span></p>
+              <p className="rounded-2xl bg-navy-tint p-4"><span className="block font-serif text-[2rem] leading-none font-semibold tabular-nums text-navy">{nAtt}</span><span className="text-ink-soft">attending</span></p>
+              <p className="rounded-2xl bg-stone p-4"><span className="block font-serif text-[2rem] leading-none font-semibold tabular-nums">{nNot}</span><span className="text-ink-soft">cannot attend</span></p>
             </div>
 
             <h3 className="mt-8 text-[1.125rem] font-semibold">By council</h3>
@@ -221,6 +231,9 @@ export const ActivityDetailPage: React.FC<ActivityDetailPageProps> = ({ id, onNa
               ))}
             </ul>
 
+            {!names ? (
+              <p className="mt-8 rounded-2xl border border-dashed border-line p-5 text-[0.9375rem] text-muted">To protect our members, the names of who is coming are shown only to Pêşeng members.</p>
+            ) : (
             <div className="mt-8 grid gap-8 md:grid-cols-2">
               <div>
                 <h3 className="flex items-center gap-2 text-[1.125rem] font-semibold"><CheckCircle2 className="h-5 w-5 text-navy" aria-hidden="true" /> Attending ({attending.length})</h3>
@@ -231,6 +244,7 @@ export const ActivityDetailPage: React.FC<ActivityDetailPageProps> = ({ id, onNa
                 {notAttending.length ? <ul className="mt-2 divide-y divide-line">{notAttending.map((r) => <PersonRow key={r.userId} r={r} />)}</ul> : <p className="mt-2 text-muted">Nobody yet.</p>}
               </div>
             </div>
+            )}
           </>
         )}
       </section>

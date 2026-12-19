@@ -1,18 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
+import React from 'react';
 import { useData } from '../context/DataContext';
 import { isProvince } from '../lib/places';
 import { LandmarkImage } from '../components/LandmarkImage';
 import { CouncilTeamChart } from '../components/OrgStructureChart';
 import { useAssignments } from '../lib/orgStructure';
 import { useNewsBanners } from '../lib/newsBanner';
-import { activityPath, responseOf } from '../lib/activities';
-import { ActivityRegistration } from '../types';
+import { activityPath } from '../lib/activities';
 import { Button, Container, TextLink } from '../components/ui';
 import { MembersByTier } from '../components/OrgStructureChart';
 import { PersonCard } from '../components/PersonCard';
 import { useTiers } from '../lib/useTiers';
+import { MemberNumbers } from '../components/MemberNumbers';
+import { useActivityCounts } from '../lib/activities';
 
 interface ChapterDetailPageProps {
   slug: string;
@@ -26,25 +25,12 @@ export const ChapterDetailPage: React.FC<ChapterDetailPageProps> = ({ slug, onNa
   const tierView = useTiers();
   const { banners } = useNewsBanners(false);
   const activities = banners.filter((b) => b.mode === 'announcement').sort((a, b) => (b.eventAt || b.createdAt).localeCompare(a.eventAt || a.createdAt)).slice(0, 12);
-  const activityKey = activities.map((b) => b.id).join(',');
-  // How this council's members responded to recent activities (answers are public).
-  const [participation, setParticipation] = useState<{ id: string; title: string; when?: string; attending: number; notAttending: number; attended: number }[] | null>(null);
-  useEffect(() => {
-    if (!chapter) return;
-    let cancelled = false;
-    Promise.all(activities.map(async (b) => {
-      const snap = await getDocs(collection(db, 'news_banners', b.id, 'registrations')).catch(() => null);
-      const rows = (snap?.docs.map((d) => d.data() as ActivityRegistration) || []).filter((r) => r.chapterId === chapter.id);
-      return {
-        id: b.id, title: b.message, when: b.eventAt,
-        attending: rows.filter((r) => responseOf(r) === 'attending').length,
-        notAttending: rows.filter((r) => responseOf(r) === 'not_attending').length,
-        attended: rows.filter((r) => r.attended).length,
-      };
-    })).then((list) => { if (!cancelled) setParticipation(list.filter((x) => x.attending + x.notAttending > 0 || banners.find((b) => b.id === x.id)?.councilId === chapter.id)); });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapter?.id, activityKey]);
+  // How this council's members answered recent activities: numbers only.
+  const counts = useActivityCounts(activities.map((b) => b.id));
+  const participation = counts === null || !chapter ? null : activities.map((b) => {
+    const v = counts[b.id]?.byChapter?.[chapter.id];
+    return { id: b.id, title: b.message, when: b.eventAt, attending: v?.attending || 0, notAttending: v?.notAttending || 0, attended: v?.attended || 0, own: b.councilId === chapter.id };
+  }).filter((x) => x.attending + x.notAttending > 0 || x.own);
 
   if (!chapter) {
     return (
@@ -57,7 +43,8 @@ export const ChapterDetailPage: React.FC<ChapterDetailPageProps> = ({ slug, onNa
   }
 
   const people = publicProfiles.filter((p) => p.chapterId === chapter.id);
-  const coordinator = chapter.coordinatorName || chapter.leadCoordinator;
+  // Names are shown only to Pêşeng members and staff.
+  const coordinator = tierView.canSee ? chapter.coordinatorName || chapter.leadCoordinator : '';
 
   return (
     <>
@@ -98,10 +85,10 @@ export const ChapterDetailPage: React.FC<ChapterDetailPageProps> = ({ slug, onNa
 
       <section className="border-t border-line bg-stone">
         <Container className="py-14">
-          <h2 className="text-[1.75rem] font-semibold">Leaders and teams</h2>
-          <p className="mt-2 text-ink-soft">The leader and teams in {chapter.name}. <a href="/structure" className="font-semibold text-navy underline">See the whole organisation</a>.</p>
+          <h2 className="text-[1.75rem] font-semibold">{tierView.canSee ? 'Leaders and teams' : 'Our members here'}</h2>
+          <p className="mt-2 text-ink-soft">{tierView.canSee ? <>The leader and teams in {chapter.name}. </> : null}<a href="/structure" className="font-semibold text-navy underline">See the whole organisation</a>.</p>
           <div className="mt-8">
-            {assignments === null ? <p className="text-muted">Loading…</p> : (
+            {!tierView.canSee ? <MemberNumbers chapterId={chapter.id} placeName={chapter.name} /> : assignments === null ? <p className="text-muted">Loading…</p> : (
               <CouncilTeamChart council={chapter} assignments={assignments} profiles={publicProfiles.filter((p) => p.membershipStatus !== 'suspended')} activities={banners} />
             )}
           </div>
@@ -136,7 +123,7 @@ export const ChapterDetailPage: React.FC<ChapterDetailPageProps> = ({ slug, onNa
         </Container>
       </section>
 
-      {people.length > 0 && (
+      {tierView.canSee && people.length > 0 && (
         <section className="border-t border-line">
           <Container className="py-14">
             <h2 className="text-[1.75rem] font-semibold">Members in {chapter.name} ({people.length})</h2>
