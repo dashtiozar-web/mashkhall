@@ -231,6 +231,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, currentParam, onNavi
                   Your account
                 </button>
               )}
+              {isAdmin && (
+                <button type="button" onClick={() => go('admin-dashboard')} className="col-span-full cursor-pointer rounded-lg border-2 border-navy py-3 font-semibold text-navy hover:bg-navy-tint">
+                  Administration
+                </button>
+              )}
             </div>
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4 text-[0.9375rem]">
               {currentUser ? (
