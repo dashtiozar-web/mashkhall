@@ -297,8 +297,8 @@ export const BecomeMemberPage: React.FC<BecomeMemberPageProps> = ({ initialChapt
     if (s === 2 && !tier) e.tier = 'Please choose your kind of membership.';
     if (s === 2 && tier === 'pishtiwan' && !supportTypes.length) e.support = 'Please choose how you would like to support us.';
     if (s === 2 && tier === 'komar' && !futureIntent) e.future = 'Please choose one answer.';
-    if (s === 2 && !positionById(positionId)) e.position = 'Please choose one position.';
-    else if (s === 2 && tier && !canHoldPositions(tier) && positionId !== 'member') e.position = 'Only Pêşeng members take on positions. Please choose Member, or choose Pêşeng above.';
+    // Only Pêşeng choose a position (the list is shown only to them); everyone else is simply a Member.
+    if (s === 2 && tier === 'peshang' && !positionById(positionId)) e.position = 'Please choose one position.';
     if (s === 3 && reason.trim().length < 20) e.reason = 'Please write a sentence or two (at least 20 characters).';
     if (s === 3 && !involvement) e.involvement = 'Please tell us whether you are already a member of Mashkhally Zhyanawa.';
     if (s === 3 && involvement !== 'new' && involvement && !involvedSince) e.involvement = 'Please give the date you became a member.';
@@ -321,7 +321,16 @@ export const BecomeMemberPage: React.FC<BecomeMemberPageProps> = ({ initialChapt
     const e = validate(step);
     setErrors(e);
     setFormError(null);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      // Never fail silently: say so, and take the visitor to the first answer that needs attention.
+      setFormError('Please check the answers marked in red before continuing.');
+      window.setTimeout(() => {
+        const bad = document.querySelector<HTMLElement>('[aria-invalid="true"], .text-crimson');
+        bad?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (bad && 'focus' in bad && bad.matches('input, select, textarea')) bad.focus({ preventScroll: true });
+      }, 50);
+      return;
+    }
     goTo(Math.min(4, step + 1) as StepIndex);
   };
 
@@ -400,7 +409,7 @@ export const BecomeMemberPage: React.FC<BecomeMemberPageProps> = ({ initialChapt
         ...(tier ? { tier } : {}),
         ...(tier === 'pishtiwan' ? { supportTypes: SUPPORT_TYPES.map((o) => o.id).filter((id) => supportTypes.includes(id)) } : {}),
         ...(tier === 'komar' && futureIntent ? { futureIntent } : {}),
-        positionId,
+        positionId: tier === 'peshang' && positionById(positionId) ? positionId : 'member',
         reason: reason.trim(),
         skills: skills.trim(),
         photoUrl,
