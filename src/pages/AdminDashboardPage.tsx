@@ -1824,6 +1824,8 @@ Example Person,person@example.org,,London,,general_member,no,,`;
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
+                  // Only an owner can make someone else an owner: the same full rights as the main owner.
+                  ...(isOwner ? [{ r: 'owner', label: 'Owner (full rights, same as you)', color: 'border-amber-300 text-amber-900 bg-amber-50' }] : []),
                   { r: 'administrator', label: 'Administrator', color: 'border-purple-300 text-purple-900 bg-purple-50' },
                   { r: 'membership_reviewer', label: 'Membership Reviewer', color: 'border-blue-300 text-blue-900 bg-blue-50' },
                   { r: 'content_reviewer', label: 'Content Reviewer', color: 'border-blue-300 text-blue-900 bg-blue-50' },

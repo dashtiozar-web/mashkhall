@@ -48,6 +48,8 @@ export const contextFor = async (env, request) => {
     // `held`: every position the member is appointed to, not only their main title.
     member: member ? { ...member, id: who.uid, held: mySeats.map((a) => a.positionId) } : null,
     isAdmin,
+    // The main owner, or anyone the owner has made an owner too.
+    isOwner: (who.email.toLowerCase() === OWNER && who.emailVerified) || admin?.role === 'owner',
     rooms,
     roomDocs: roomDocMap,
     settings: L.settingsFrom(settingsDoc),

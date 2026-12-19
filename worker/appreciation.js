@@ -145,7 +145,7 @@ export const review = async (ctx, b) => {
     const e = await getDoc(ctx.env, `activity_participants/${id}`);
     if (!e || e.review !== 'pending') continue;
     // The person who submitted the list cannot approve it.
-    if (e.submittedBy === ctx.who.uid && d.decision === 'approved' && !(ctx.who.emailVerified && ctx.who.email.toLowerCase() === 'dashtiozar@gmail.com')) {
+    if (e.submittedBy === ctx.who.uid && d.decision === 'approved' && !ctx.isOwner) {
       throw new HttpError(403, 'You submitted this list, so another administrator must approve it.');
     }
     const note = str(d.note, 300);

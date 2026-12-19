@@ -10,7 +10,7 @@ import {
   sendEmailVerification,
   updateProfile
 } from 'firebase/auth';
-import { doc, getDoc, runTransaction, increment } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, runTransaction, increment } from 'firebase/firestore';
 import { periodKeys } from '../lib/points';
 import { notifyUser } from '../lib/notify';
 import { removeIfDeleted } from '../lib/deleteMember';
@@ -126,6 +126,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .catch(() => undefined);
     return () => { live = false; };
   }, [currentUser?.uid]);
+
+  // Roles, permissions and the administrator record are followed live, so
+  // when an administrator changes someone's access it applies at once,
+  // without signing out and in again.
+  const [adminRecord, setAdminRecord] = useState<{ role?: string } | null>(null);
+  useEffect(() => {
+    setAdminRecord(null);
+    if (!currentUser || currentUser.isAnonymous) return;
+    const stopAdmin = onSnapshot(doc(db, 'admins', currentUser.uid),
+      (snap) => setAdminRecord(snap.exists() ? (snap.data() as { role?: string }) : null),
+      () => setAdminRecord(null));
+    const stopUser = onSnapshot(doc(db, 'users', currentUser.uid), (snap) => {
+      if (!snap.exists()) return;
+      const d = snap.data() as UserProfile;
+      setUserProfile((p) => (p && !isOwnerEmail(currentUser) ? { ...p, roles: d.roles || p.roles, permissions: d.permissions || p.permissions } : p));
+    }, () => undefined);
+    return () => { stopAdmin(); stopUser(); };
+  }, [currentUser?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync profile from Firestore or bootstrap
   const syncProfile = async (user: User) => {
@@ -254,8 +272,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isOwnerEmail(currentUser)) {
       return ['owner', 'administrator', 'member', 'publisher', 'content_reviewer', 'membership_reviewer'];
     }
-    return userProfile?.roles || ['visitor'];
-  }, [currentUser, userProfile]);
+    const base = userProfile?.roles || ['visitor'];
+    // An administrator record counts even if the account's role list lags behind.
+    if (adminRecord) {
+      const extra: Role[] = adminRecord.role === 'owner'
+        ? ['owner', 'administrator', 'member', 'publisher', 'content_reviewer', 'membership_reviewer']
+        : ['administrator'];
+      return Array.from(new Set([...base.filter((r) => r !== 'visitor'), ...extra]));
+    }
+    return base;
+  }, [currentUser, userProfile, adminRecord]);
 
   const permissions = useMemo<Permission[]>(() => {
     if (!currentUser) return [];

@@ -633,7 +633,7 @@ const accessCheck = async (ctx, uid) => {
   const m = members.find((x) => x.id === uid);
   if (!m) throw new HttpError(404, 'No member record for this account.');
   const [admin, user] = await Promise.all([getDoc(ctx.env, `admins/${uid}`), getDoc(ctx.env, `users/${uid}`)]);
-  const isAdmin = Boolean(admin) || ((user?.email || '').toLowerCase() === 'dashtiozar@gmail.com' && (user?.roles || []).includes('owner'));
+  const isAdmin = Boolean(admin) || (user?.roles || []).includes('owner') || (user?.email || '').toLowerCase() === 'dashtiozar@gmail.com';
   const rooms = [];
   for (const room of ctx.rooms) rooms.push({ id: room.id, name: room.name, kind: room.kind, ...L.explainAccess(m, room, await ctx.leader(room), isAdmin) });
   await audit(ctx, 'access_checked', { detail: `${nameOf(m)} (${uid})` });
